@@ -12,23 +12,70 @@ class TrackTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final player = context.watch<PlayerProvider>();
+    final isLoading = player.isLoadingSong(song.videoId);
+    final isPlaying = player.currentSong?.id == song.videoId;
+
     return InkWell(
-      onTap: () {
-        context.read<PlayerProvider>().playSong(song);
-      },
+      onTap: isLoading
+          ? null
+          : () => context.read<PlayerProvider>().playSong(song),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: isPlaying
+              ? Colors.white.withOpacity(0.05)
+              : Colors.transparent,
+        ),
         child: Row(
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
-              child: CachedNetworkImage(
-                imageUrl: song.thumbnailUrl,
-                width: 56,
-                height: 56,
-                fit: BoxFit.cover,
-                placeholder: (context, url) => Container(color: Colors.grey[900]),
-                errorWidget: (context, url, error) => const Icon(Icons.music_note),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  CachedNetworkImage(
+                    imageUrl: song.thumbnailUrl,
+                    width: 56,
+                    height: 56,
+                    fit: BoxFit.cover,
+                    placeholder: (context, url) =>
+                        Container(color: Colors.grey[900]),
+                    errorWidget: (context, url, error) =>
+                        const Icon(Icons.music_note),
+                  ),
+                  // Индикатор загрузки поверх обложки
+                  if (isLoading)
+                    Container(
+                      width: 56,
+                      height: 56,
+                      color: Colors.black54,
+                      child: const Center(
+                        child: SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  // Иконка «сейчас играет»
+                  if (isPlaying && !isLoading)
+                    Container(
+                      width: 56,
+                      height: 56,
+                      color: Colors.black54,
+                      child: const Center(
+                        child: Icon(
+                          Icons.equalizer,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
             const SizedBox(width: 16),
@@ -40,22 +87,38 @@ class TrackTile extends StatelessWidget {
                     song.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: isPlaying ? Colors.greenAccent : Colors.white,
+                    ),
                   ),
                   Text(
                     song.artist,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 14),
+                    style: TextStyle(
+                        color: Colors.white.withOpacity(0.6), fontSize: 14),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              _formatDuration(song.duration),
-              style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 12),
-            ),
+            if (isLoading)
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white38,
+                ),
+              )
+            else
+              Text(
+                _formatDuration(song.duration),
+                style: TextStyle(
+                    color: Colors.white.withOpacity(0.4), fontSize: 12),
+              ),
           ],
         ),
       ).animate().fadeIn(duration: 400.ms).slideX(begin: 0.1),

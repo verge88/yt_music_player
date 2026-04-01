@@ -20,19 +20,32 @@ class MyAudioHandler extends BaseAudioHandler with SeekHandler {
   @override
   Future<void> stop() => _player.stop();
 
+  Stream<Duration> get positionStream => _player.positionStream;
+
   @override
-  Future<void> playMediaItem(MediaItem mediaItem) async {
-    this.mediaItem.add(mediaItem);
+  Future<void> playMediaItem(MediaItem item) async {
+    mediaItem.add(item);
     try {
-      final url = mediaItem.extras?['url'] as String?;
+      final url = item.extras?['url'] as String?;
       if (url != null) {
-        await _player.setAudioSource(AudioSource.uri(
-          Uri.parse(url),
-          headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-          },
-        ));
-        play();
+        // Start playback BEFORE full buffering for better performance
+        final duration = await _player.setAudioSource(
+          AudioSource.uri(
+            Uri.parse(url),
+            headers: {
+              'User-Agent':
+                  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            },
+          ),
+          preload: true,
+        );
+
+        // Update duration from real stream metadata if available
+        if (duration != null) {
+          mediaItem.add(item.copyWith(duration: duration));
+        }
+
+        _player.play();
       }
     } catch (e) {
       print('Error playing media item: $e');
