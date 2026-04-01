@@ -90,18 +90,16 @@ class PlayerScreen extends StatelessWidget {
                   return Column(
                     children: [
                       Slider(
-                        value: position.inSeconds
-                            .toDouble()
-                            .clamp(0, duration.inSeconds.toDouble()),
-                        max: duration.inSeconds.toDouble() > 0
-                            ? duration.inSeconds.toDouble()
-                            : 1.0,
-                        activeColor: AppTheme.primaryColor,
-                        inactiveColor: Colors.white.withOpacity(0.1),
-                        onChanged: (v) {
-                          player.seek(Duration(seconds: v.toInt()));
-                        },
-                      ),
+                              value: position.inSeconds
+                                  .toDouble()
+                                  .clamp(0, duration.inSeconds.toDouble()),
+                              max: duration.inSeconds.toDouble(),
+                              activeColor: AppTheme.primaryColor,
+                              inactiveColor: Colors.white.withOpacity(0.1),
+                              onChanged: (v) =>
+                                  player.seek(Duration(seconds: v.toInt())),
+                            ),
+
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [

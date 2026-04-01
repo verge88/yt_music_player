@@ -65,25 +65,27 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: player.isSearching
                       ? const Center(child: CircularProgressIndicator())
                       : player.searchResults.isEmpty
-                          ? Center(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.music_note, size: 64, color: Colors.white.withOpacity(0.1)),
-                                  const SizedBox(height: 16),
-                                  Text(
-                                    'Discover your next favorite song',
-                                    style: TextStyle(color: Colors.white.withOpacity(0.4)),
-                                  ),
-                                ],
-                              ),
-                            )
-                          : ListView.builder(
-                              itemCount: player.searchResults.length,
-                              padding: const EdgeInsets.only(bottom: 80),
-                              itemBuilder: (context, index) {
-                                return TrackTile(song: player.searchResults[index]);
+                          ? Center(/* ... placeholder ... */)
+                          : NotificationListener<ScrollNotification>(
+                              onNotification: (notification) {
+                                if (notification is ScrollUpdateNotification) {
+                                  // Грубо вычисляем видимый диапазон
+                                  // (каждый TrackTile ~72px высотой)
+                                  final first = (notification.metrics.pixels / 72).floor();
+                                  final last = first +
+                                      (notification.metrics.viewportDimension / 72).ceil() +
+                                      3; // +3 на упреждение
+                                  player.prefetchVisibleTracks(first, last);
+                                }
+                                return false;
                               },
+                              child: ListView.builder(
+                                itemCount: player.searchResults.length,
+                                padding: const EdgeInsets.only(bottom: 80),
+                                itemBuilder: (context, index) {
+                                  return TrackTile(song: player.searchResults[index]);
+                                },
+                              ),
                             ),
                 ),
               ],

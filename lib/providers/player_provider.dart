@@ -11,7 +11,6 @@ class PlayerProvider with ChangeNotifier {
   List<SongModel> _searchResults = [];
   bool _isSearching = false;
 
-  // Новое: отслеживаем загрузку трека
   String? _loadingVideoId;
   String? get loadingVideoId => _loadingVideoId;
   bool isLoadingSong(String videoId) => _loadingVideoId == videoId;
@@ -20,7 +19,8 @@ class PlayerProvider with ChangeNotifier {
   List<SongModel> get searchResults => _searchResults;
   bool get isSearching => _isSearching;
 
-  Stream<Duration> get positionStream => _audioHandler.positionStream;
+  Stream<Duration> get positionStream =>
+      _audioHandler.playbackState.map((state) => state.position).distinct();
   Stream<PlaybackState> get playbackStateStream =>
       _audioHandler.playbackState;
 
@@ -42,8 +42,13 @@ class PlayerProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  void prefetchVisibleTracks(int firstIndex, int lastIndex) {
+    for (var i = firstIndex; i <= lastIndex && i < _searchResults.length; i++) {
+      _musicService.getStreamUrl(_searchResults[i].videoId);
+    }
+  }
+
   Future<void> playSong(SongModel song) async {
-    // Не запускаем повторно если уже грузим этот трек
     if (_loadingVideoId == song.videoId) return;
 
     _loadingVideoId = song.videoId;
@@ -84,6 +89,7 @@ class PlayerProvider with ChangeNotifier {
     }
   }
 
+  // Вот недостающий метод
   void seek(Duration position) {
     _audioHandler.seek(position);
   }

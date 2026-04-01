@@ -2,7 +2,20 @@ import 'package:audio_service/audio_service.dart';
 import 'package:just_audio/just_audio.dart';
 
 class MyAudioHandler extends BaseAudioHandler with SeekHandler {
-  final _player = AudioPlayer();
+  final _player = AudioPlayer(
+    audioLoadConfiguration: AudioLoadConfiguration(
+      androidLoadControl: AndroidLoadControl(
+        // Начать воспроизведение после 500мс буфера вместо 2.5 сек по умолчанию
+        bufferForPlaybackDuration: const Duration(milliseconds: 500),
+        bufferForPlaybackAfterRebufferDuration: const Duration(seconds: 2),
+        minBufferDuration: const Duration(seconds: 15),
+        maxBufferDuration: const Duration(seconds: 30),
+      ),
+      darwinLoadControl: DarwinLoadControl(
+        preferredForwardBufferDuration: const Duration(seconds: 15),
+      ),
+    ),
+  );
 
   MyAudioHandler() {
     _player.playbackEventStream.map(_transformEvent).pipe(playbackState);
@@ -20,15 +33,12 @@ class MyAudioHandler extends BaseAudioHandler with SeekHandler {
   @override
   Future<void> stop() => _player.stop();
 
-  Stream<Duration> get positionStream => _player.positionStream;
-
   @override
   Future<void> playMediaItem(MediaItem item) async {
     mediaItem.add(item);
     try {
       final url = item.extras?['url'] as String?;
       if (url != null) {
-        // Start playback BEFORE full buffering for better performance
         final duration = await _player.setAudioSource(
           AudioSource.uri(
             Uri.parse(url),
@@ -40,7 +50,6 @@ class MyAudioHandler extends BaseAudioHandler with SeekHandler {
           preload: true,
         );
 
-        // Update duration from real stream metadata if available
         if (duration != null) {
           mediaItem.add(item.copyWith(duration: duration));
         }
