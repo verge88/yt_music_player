@@ -31,12 +31,14 @@ class MiniPlayer extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: CachedNetworkImage(
-                  imageUrl: song.artUri?.toString() ?? '',
-                  width: 44,
-                  height: 44,
-                  fit: BoxFit.cover,
-                  errorWidget: (context, url, error) => const Icon(Icons.music_note),
-                ),
+                    imageUrl: song.extras?['artMedium'] as String? 
+                        ?? song.artUri?.toString() ?? '',
+                    width: 44,
+                    height: 44,
+                    fit: BoxFit.cover,
+                    errorWidget: (context, url, error) => const Icon(Icons.music_note),
+                  ),
+
               ),
               const SizedBox(width: 12),
               Expanded(

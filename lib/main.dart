@@ -1,6 +1,7 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:yt_music_player/providers/library_provider.dart';
 import 'package:yt_music_player/providers/player_provider.dart';
 import 'package:yt_music_player/screens/home_screen.dart';
 import 'package:yt_music_player/services/audio_handler.dart';
@@ -24,6 +25,7 @@ Future<void> main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => PlayerProvider(_audioHandler)),
+        ChangeNotifierProvider(create: (_) => LibraryProvider(_audioHandler)),
       ],
       child: const YTMusicApp(),
     ),

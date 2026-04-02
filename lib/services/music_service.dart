@@ -1,3 +1,4 @@
+import 'package:audio_service/audio_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:dart_ytmusic_api/yt_music.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
@@ -16,7 +17,81 @@ class SongModel {
     required this.thumbnailUrl,
     required this.duration,
   });
+
+  /// Обложка низкого разрешения для списка (быстрая загрузка)
+  String get thumbnailLow => _resizeThumbnail(thumbnailUrl, 120);
+
+  /// Обложка среднего разрешения для mini player
+  String get thumbnailMedium => _resizeThumbnail(thumbnailUrl, 226);
+
+  /// Обложка высокого разрешения для экрана плеера
+  String get thumbnailHigh => _resizeThumbnail(thumbnailUrl, 544);
+
+  /// Максимальное разрешение
+  String get thumbnailMax => _resizeThumbnail(thumbnailUrl, 1024);
+
+  static String _resizeThumbnail(String url, int size) {
+    // YouTube Music (lh3.googleusercontent.com)
+    // Формат: =w120-h120-l90-rj → =w544-h544-l90-rj
+    if (url.contains('lh3.googleusercontent.com')) {
+      // Убираем существующие параметры размера и ставим свои
+      return url.replaceAllMapped(
+        RegExp(r'=w\d+-h\d+.*$'),
+        (match) => '=w${size}-h${size}-l90-rj',
+      );
+    }
+
+    // YouTube видео обложки (i.ytimg.com)
+    // default.jpg (120x90) → maxresdefault.jpg (1280x720)
+    if (url.contains('i.ytimg.com') || url.contains('img.youtube.com')) {
+      if (size >= 500) {
+        return url
+            .replaceAll('default.jpg', 'maxresdefault.jpg')
+            .replaceAll('mqdefault.jpg', 'maxresdefault.jpg')
+            .replaceAll('hqdefault.jpg', 'maxresdefault.jpg')
+            .replaceAll('sddefault.jpg', 'maxresdefault.jpg');
+      } else if (size >= 200) {
+        return url
+            .replaceAll('default.jpg', 'hqdefault.jpg')
+            .replaceAll('mqdefault.jpg', 'hqdefault.jpg')
+            .replaceAll('sddefault.jpg', 'hqdefault.jpg');
+      }
+    }
+
+    return url;
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'videoId': videoId,
+      'title': title,
+      'artist': artist,
+      'thumbnailUrl': thumbnailUrl,
+      'durationMs': duration.inMilliseconds,
+    };
+  }
+
+  factory SongModel.fromMap(Map<String, dynamic> map) {
+    return SongModel(
+      videoId: map['videoId'] ?? '',
+      title: map['title'] ?? '',
+      artist: map['artist'] ?? '',
+      thumbnailUrl: map['thumbnailUrl'] ?? '',
+      duration: Duration(milliseconds: map['durationMs'] ?? 0),
+    );
+  }
+
+  factory SongModel.fromMediaItem(MediaItem item) {
+    return SongModel(
+      videoId: item.id,
+      title: item.title,
+      artist: item.artist ?? 'Unknown Artist',
+      thumbnailUrl: item.artUri?.toString() ?? '',
+      duration: item.duration ?? Duration.zero,
+    );
+  }
 }
+
 
 class MusicService {
   final _ytMusic = YTMusic();
@@ -45,52 +120,69 @@ class MusicService {
 
       final combined = [...results[0], ...results[1]];
 
-      final songModels = combined.map((item) {
-        try {
-          final dynamic dynItem = item;
-          final String videoId = dynItem.videoId as String? ?? '';
-          if (videoId.isEmpty) return null;
-
-          final String title = dynItem.name as String? ?? 'Unknown Title';
-
-          String artistName = 'Unknown Artist';
-          try {
-            if (dynItem.artist != null) {
-              artistName = dynItem.artist.name as String? ?? 'Unknown Artist';
-            }
-          } catch (e) {}
-
-          String thumbnailUrl = '';
-          try {
-            if (dynItem.thumbnails != null &&
-                (dynItem.thumbnails as List).isNotEmpty) {
-              thumbnailUrl = (dynItem.thumbnails as List).last.url as String;
-            }
-          } catch (e) {}
-
-          int durationSeconds = 0;
-          try {
-            if (dynItem.duration != null) {
-              durationSeconds = dynItem.duration as int;
-            }
-          } catch (e) {}
-
-          return SongModel(
-            videoId: videoId,
-            title: title,
-            artist: artistName,
-            thumbnailUrl: thumbnailUrl,
-            duration: Duration(seconds: durationSeconds),
-          );
-        } catch (err) {
-          return null;
-        }
-      }).whereType<SongModel>().toList();
+      final songModels = combined.map((item) => _mapToSongModel(item)).whereType<SongModel>().toList();
 
       _prefetchUrls(songModels.take(3).toList());
       return songModels;
     } catch (e) {
       print('Error searching: $e');
+      return [];
+    }
+  }
+
+  SongModel? _mapToSongModel(dynamic item) {
+    try {
+      final dynamic dynItem = item;
+      final String videoId = (dynItem.videoId as String?) ?? '';
+      if (videoId.isEmpty) return null;
+
+      final String title = (dynItem.name as String?) ?? (dynItem.title as String?) ?? 'Unknown Title';
+
+      String artistName = 'Unknown Artist';
+      try {
+        if (dynItem.artist != null) {
+          if (dynItem.artist is String) {
+            artistName = dynItem.artist;
+          } else {
+            artistName = (dynItem.artist.name as String?) ?? 'Unknown Artist';
+          }
+        }
+      } catch (e) {}
+
+      String thumbnailUrl = '';
+      try {
+        if (dynItem.thumbnails != null && (dynItem.thumbnails as List).isNotEmpty) {
+          thumbnailUrl = (dynItem.thumbnails as List).last.url as String;
+          thumbnailUrl = thumbnailUrl.replaceAll(RegExp(r'=w\d+-h\d+'), '=w1000-h1000');
+        }
+      } catch (e) {}
+
+      int durationSeconds = 0;
+      try {
+        if (dynItem.duration != null) {
+          durationSeconds = dynItem.duration as int;
+        }
+      } catch (e) {}
+
+      return SongModel(
+        videoId: videoId,
+        title: title,
+        artist: artistName,
+        thumbnailUrl: thumbnailUrl,
+        duration: Duration(seconds: durationSeconds),
+      );
+    } catch (err) {
+      return null;
+    }
+  }
+
+  Future<List<SongModel>> getRecommendations(String videoId) async {
+    await initialize();
+    try {
+      final results = await _ytMusic.getUpNexts(videoId);
+      return results.map((item) => _mapToSongModel(item)).whereType<SongModel>().toList();
+    } catch (e) {
+      print('Error getting recommendations: $e');
       return [];
     }
   }
